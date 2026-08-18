@@ -1,7 +1,13 @@
 """Qt 调色板与小范围样式表。"""
 
-from PySide6.QtGui import QColor, QFont, QPalette
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
 from PySide6.QtWidgets import QApplication
+
+from .resources import resource_path
+
+_FONT_RESOURCE = "HYWenHei-65W.ttf"
+_FONT_FAMILY = "HYWenHei"
+_FONT_ID = None
 
 LIGHT = {
     "bg": "#f4f5f2",
@@ -38,6 +44,21 @@ DARK = {
 THEMES = {"light": LIGHT, "dark": DARK}
 
 
+def font_family() -> str:
+    """Register the bundled font and return its Qt family name."""
+    global _FONT_ID, _FONT_FAMILY
+    if _FONT_ID is not None:
+        return _FONT_FAMILY
+
+    font_path = resource_path(_FONT_RESOURCE)
+    _FONT_ID = QFontDatabase.addApplicationFont(str(font_path))
+    if _FONT_ID >= 0:
+        families = QFontDatabase.applicationFontFamilies(_FONT_ID)
+        if families:
+            _FONT_FAMILY = families[0]
+    return _FONT_FAMILY
+
+
 def apply(app: QApplication, name: str) -> dict[str, str]:
     """将主题应用到应用级 palette/QSS，并返回当前颜色表。"""
     colors = THEMES.get(name, LIGHT)
@@ -53,15 +74,13 @@ def apply(app: QApplication, name: str) -> dict[str, str]:
     palette.setColor(QPalette.ColorRole.HighlightedText, QColor(colors["fg"]))
     palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(colors["muted"]))
     app.setPalette(palette)
-    app.setFont(QFont("Microsoft YaHei UI", 10))
+    app.setFont(QFont(font_family(), 13))
     app.setStyleSheet(_stylesheet(colors))
     return colors
 
 
 def mono_font() -> QFont:
-    font = QFont("Consolas", 10)
-    font.setStyleHint(QFont.StyleHint.Monospace)
-    return font
+    return QFont(font_family(), 13)
 
 
 def _stylesheet(c: dict[str, str]) -> str:

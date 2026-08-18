@@ -2,6 +2,7 @@
 
 import sys
 import tkinter as tk
+from pathlib import Path
 
 from .settings import Settings
 from .ui.main_window import MainWindow
@@ -30,8 +31,25 @@ def _enable_windows_dpi():
         pass
 
 
+def _load_windows_font():
+    """Load the bundled font for the legacy Tk fallback on Windows."""
+    if sys.platform != "win32":
+        return
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
+    font_path = base / "HYWenHei-65W.ttf"
+    if not font_path.is_file():
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.gdi32.AddFontResourceExW(str(font_path), 0x10, 0)
+    except Exception:
+        pass
+
+
 def main():
     _enable_windows_dpi()
+    _load_windows_font()
     root = tk.Tk()
     MainWindow(root, Settings())
     root.mainloop()

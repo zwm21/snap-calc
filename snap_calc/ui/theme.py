@@ -1,9 +1,9 @@
 """主题：浅/深调色板与 ttk.Style 配置（基于 clam，可整处微调）。"""
 
 FONTS = {
-    "ui": ("Microsoft YaHei UI", 10),
-    "ui_bold": ("Microsoft YaHei UI", 10, "bold"),
-    "mono": ("Consolas", 11),
+    "ui": ("HYWenHei", 13),
+    "ui_bold": ("HYWenHei", 13, "bold"),
+    "mono": ("HYWenHei", 13),
 }
 
 LIGHT = {
