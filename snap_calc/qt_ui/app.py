@@ -3,7 +3,10 @@
 import sys
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
+
+from .resources import resource_path
 
 
 def create_application(argv=None) -> QApplication:
@@ -20,6 +23,7 @@ def create_application(argv=None) -> QApplication:
     app.setApplicationDisplayName("快捷算式计算器")
     app.setOrganizationName("snap-calc")
     app.setStyle("Fusion")
+    app.setWindowIcon(QIcon(str(resource_path("assets/snap-calc.ico"))))
     return app
 
 

@@ -31,7 +31,7 @@ if %errorlevel% neq 0 (
 )
 
 echo [2/2] 开始打包（onedir，便于审查 Qt 插件与 LGPL 运行库）...
-python -m PyInstaller --onedir --windowed --name snap-calc --clean --noconfirm main.py
+python -m PyInstaller --onedir --windowed --name snap-calc --icon=assets\snap-calc.ico --add-data "assets\snap-calc.ico;assets" --clean --noconfirm main.py
 
 if %errorlevel% equ 0 (
     echo.

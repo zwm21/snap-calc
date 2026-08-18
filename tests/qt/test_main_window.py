@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication
 from snap_calc.extract import CalculationOutcome, LineResult, Status, Summary
 from snap_calc.qt_ui.controller import Controller
 from snap_calc.qt_ui.main_window import MainWindow
+from snap_calc.qt_ui.resources import resource_path
 from snap_calc.settings import Settings
 
 
@@ -103,6 +104,14 @@ def test_clear_resets_visible_results(qtbot, tmp_path):
     qtbot.mouseClick(window.clear_button, Qt.MouseButton.LeftButton)
     qtbot.waitUntil(lambda: window.result_model.rowCount() == 0)
     assert window.summary_button.isVisible() is False
+
+
+def test_custom_window_icon_is_loaded(qtbot, tmp_path):
+    window = MainWindow(Settings(tmp_path / "settings.json"))
+    qtbot.addWidget(window)
+
+    assert resource_path("assets/snap-calc.ico").is_file()
+    assert not window.windowIcon().isNull()
 
 
 def test_close_while_calculation_is_active_is_bounded(qtbot, tmp_path):

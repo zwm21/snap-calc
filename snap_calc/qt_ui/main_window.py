@@ -8,6 +8,7 @@ from PySide6.QtGui import (
     QActionGroup,
     QCloseEvent,
     QGuiApplication,
+    QIcon,
     QKeySequence,
     QShortcut,
 )
@@ -33,6 +34,7 @@ from PySide6.QtWidgets import (
 from ..formatting import format_result
 from . import theme
 from .controller import Controller
+from .resources import resource_path
 from .result_model import ResultTableModel
 
 _STATUS_FLASH_MS = 2000
@@ -109,6 +111,7 @@ class MainWindow(QMainWindow):
 
     def _build(self) -> None:
         self.setWindowTitle("快捷算式计算器")
+        self.setWindowIcon(QIcon(str(resource_path("assets/snap-calc.ico"))))
         self.resize(*_DEFAULT_SIZE)
         self.setMinimumSize(*_MIN_SIZE)
 
