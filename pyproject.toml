@@ -4,22 +4,24 @@ version = "1.0.0"
 description = "快捷算式计算器：粘贴“文本+算式”混合内容，实时解析并精确计算"
 readme = "README.md"
 requires-python = ">=3.10"
+dependencies = ["PySide6-Essentials==6.11.1"]
 classifiers = [
     "Operating System :: Microsoft Windows",
     "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Utilities",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.5"]
-build = ["pyinstaller==6.11.1"]
+dev = ["pytest>=8.0", "pytest-qt==4.5.0", "ruff>=0.5"]
+build = ["pyinstaller==6.21.0"]
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["snap_calc", "snap_calc.ui"]
+packages = ["snap_calc", "snap_calc.ui", "snap_calc.qt_ui"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

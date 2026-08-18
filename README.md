@@ -49,9 +49,20 @@
 - 连字符 `–`/`—`（en/em dash）不做减号归一化，避免与日期区间（如 `2020-2024`）混淆
 - 输入超过 5000 行或 200,000 字符时暂停实时预览，需手动点“开始”
 
+## 技术栈
+
+- **Python**：源代码兼容 Python 3.10+，发布目标为 CPython 3.13 x64
+- **界面**：PySide6-Essentials 6.11.1 + Qt Widgets
+- **输入/结果**：QPlainTextEdit + QTableView/QAbstractTableModel
+- **并发**：QTimer 防抖 + QThreadPool（单 worker）+ Qt Signals/Slots
+- **设置**：继续使用 JSON Settings，兼容既有 `theme` / `geometry` / `alignment` / `group_digits` 字段
+- **打包**：PyInstaller 6.21.0 onedir，保留 Qt 插件目录便于诊断与 LGPL 合规
+
 ## 运行与打包
 
-直接运行（仅依赖标准库）：`python main.py`
+直接运行：`python main.py`
+
+迁移期间的 Tkinter 回退入口：`python main_tk.py`
 
 安装开发依赖：`pip install -e ".[dev]"`
 
@@ -62,6 +73,6 @@ python -m pytest
 ruff check .
 ```
 
-打包为单文件 exe：运行 `build.bat`，输出 `dist\snap-calc.exe`（自动安装固定版本 PyInstaller，打包前先跑测试）
+打包为 onedir 应用：运行 `build.bat`，输出 `dist\snap-calc\snap-calc.exe`（自动安装固定版本 PyInstaller，打包前先跑测试）
 
-> 注意：若 shell 里残留指向已删除临时目录的 `TCL_LIBRARY` / `TK_LIBRARY` 环境变量（某些打包工具的副作用），tkinter 会无法启动。`build.bat` 已内置清除；手动运行前可先执行 `set TCL_LIBRARY=` 与 `set TK_LIBRARY=`。
+> 注意：如果运行回退入口或旧版 Tk 构建，shell 里残留指向已删除临时目录的 `TCL_LIBRARY` / `TK_LIBRARY` 环境变量会导致 tkinter 无法启动。`build.bat` 已内置清除；Qt 默认入口不依赖这两个变量。

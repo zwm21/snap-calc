@@ -1,6 +1,6 @@
-"""snap-calc 入口：python main.py"""
+"""snap-calc Qt 入口：python main.py"""
 
-from snap_calc.app import main
+from snap_calc.qt_ui.app import main
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
