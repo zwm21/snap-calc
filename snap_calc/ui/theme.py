@@ -1,14 +1,15 @@
 """主题：浅/深调色板与 ttk.Style 配置（基于 clam，可整处微调）。"""
 
 FONTS = {
-    "ui": ("Microsoft YaHei UI", 9),
-    "ui_bold": ("Microsoft YaHei UI", 9, "bold"),
+    "ui": ("Microsoft YaHei UI", 10),
+    "ui_bold": ("Microsoft YaHei UI", 10, "bold"),
     "mono": ("Consolas", 11),
 }
 
 LIGHT = {
     "bg": "#f4f5f7",
     "surface": "#ffffff",
+    "surface_alt": "#eef1f5",
     "border": "#d8dce2",
     "fg": "#24292f",
     "muted": "#6e7681",
@@ -22,11 +23,14 @@ LIGHT = {
     "heading_bg": "#eaeef2",
     "selected": "#cfe3ff",
     "indicator": "#c8ced6",
+    "focus": "#1f6feb",
+    "error_surface": "#fff1f0",
 }
 
 DARK = {
     "bg": "#16181d",
     "surface": "#1f232b",
+    "surface_alt": "#262b34",
     "border": "#3a4150",
     "fg": "#e2e5ea",
     "muted": "#98a0ab",
@@ -40,6 +44,8 @@ DARK = {
     "heading_bg": "#262b34",
     "selected": "#24406e",
     "indicator": "#4a5261",
+    "focus": "#6aa7ff",
+    "error_surface": "#3b2427",
 }
 
 THEMES = {"light": LIGHT, "dark": DARK}
@@ -48,7 +54,7 @@ THEMES = {"light": LIGHT, "dark": DARK}
 def apply(root, style, name, widgets):
     """应用主题到全局样式与需要手动配色的 non-ttk 控件（Text 等）。
 
-    widgets: {"input": Text, "tree": Treeview}；状态/合计栏经由专属 ttk 样式配置。
+    widgets: {"input": Text, "tree": Treeview, "menu": Menu}；状态/合计栏经由专属 ttk 样式配置。
     """
     p = THEMES[name]
 
@@ -60,18 +66,33 @@ def apply(root, style, name, widgets):
         font=FONTS["ui"],
     )
     style.configure("TFrame", background=p["bg"])
+    style.configure("Toolbar.TFrame", background=p["bg"])
+    style.configure("WorkSurface.TFrame", background=p["surface_alt"], relief="flat")
     style.configure("TLabel", background=p["bg"], foreground=p["fg"])
     style.configure(
+        "AppTitle.TLabel",
+        background=p["bg"],
+        foreground=p["fg"],
+        font=(FONTS["ui_bold"][0], 12, "bold"),
+    )
+    style.configure(
+        "Section.TLabel",
+        background=p["bg"],
+        foreground=p["fg"],
+        font=FONTS["ui_bold"],
+    )
+    style.configure("Muted.TLabel", background=p["bg"], foreground=p["muted"])
+    style.configure(
         "Status.TLabel",
-        background=p["surface"],
+        background=p["bg"],
         foreground=p["muted"],
-        padding=(6, 3),
+        padding=(0, 2),
     )
     style.configure(
         "Summary.TLabel",
-        background=p["surface"],
+        background=p["bg"],
         foreground=p["accent"],
-        padding=(6, 3),
+        padding=(0, 2),
         font=FONTS["ui_bold"],
     )
     style.configure(
@@ -81,7 +102,7 @@ def apply(root, style, name, widgets):
         bordercolor=p["border"],
         lightcolor=p["surface"],
         darkcolor=p["border"],
-        padding=(10, 3),
+        padding=(11, 5),
     )
     style.map(
         "TButton",
@@ -95,7 +116,7 @@ def apply(root, style, name, widgets):
         bordercolor=p["accent"],
         lightcolor=p["accent"],
         darkcolor=p["accent"],
-        padding=(14, 3),
+        padding=(15, 5),
     )
     style.map(
         "Accent.TButton",
@@ -107,7 +128,7 @@ def apply(root, style, name, widgets):
         background=p["tree_field"],
         foreground=p["fg"],
         fieldbackground=p["tree_field"],
-        rowheight=26,
+        rowheight=29,
         bordercolor=p["border"],
         font=FONTS["mono"],
     )
@@ -122,7 +143,7 @@ def apply(root, style, name, widgets):
         foreground=p["fg"],
         font=FONTS["ui_bold"],
         relief="flat",
-        padding=(6, 4),
+        padding=(8, 6),
     )
     style.configure(
         "TScrollbar",
@@ -156,10 +177,23 @@ def apply(root, style, name, widgets):
         selectbackground=p["selected"],
         selectforeground=p["fg"],
         highlightbackground=p["border"],
-        highlightcolor=p["accent"],
+        highlightcolor=p["focus"],
     )
 
     tree = widgets["tree"]
     tree.tag_configure("stripe", background=p["stripe"])
-    tree.tag_configure("error", foreground=p["error"])
-    tree.tag_configure("error_stripe", background=p["stripe"], foreground=p["error"])
+    tree.tag_configure("error", background=p["error_surface"], foreground=p["error"])
+    tree.tag_configure(
+        "error_stripe", background=p["error_surface"], foreground=p["error"]
+    )
+
+    menu = widgets.get("menu")
+    if menu is not None:
+        menu.configure(
+            background=p["surface"],
+            foreground=p["fg"],
+            activebackground=p["selected"],
+            activeforeground=p["fg"],
+            borderwidth=1,
+            relief="flat",
+        )

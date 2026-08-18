@@ -12,8 +12,8 @@ from .controller import Controller
 _RENDER_BATCH = 1000
 _RENDER_BATCH_MS = 10
 _STATUS_FLASH_MS = 2000
-_MIN_SIZE = (520, 380)
-_DEFAULT_GEOMETRY = "720x540"
+_MIN_SIZE = (600, 430)
+_DEFAULT_GEOMETRY = "760x580"
 _GEOMETRY_RE = re.compile(r"^\d+x\d+-?\d+-?\d+$")
 
 _COLUMNS = ("text", "expr", "result")
@@ -52,60 +52,52 @@ class MainWindow:
         self.style = ttk.Style(self.root)
         self.style.theme_use("clam")
 
-        main = ttk.Frame(self.root, padding=10)
-        main.pack(fill=tk.BOTH, expand=True)
+        self.root.rowconfigure(0, weight=1)
+        self.root.columnconfigure(0, weight=1)
+        main = ttk.Frame(self.root, padding=(14, 12, 14, 10))
+        main.grid(row=0, column=0, sticky="nsew")
+        main.columnconfigure(0, weight=1)
+        main.rowconfigure(3, weight=2, minsize=120)
+        main.rowconfigure(5, weight=5, minsize=170)
 
-        # 工具栏
-        toolbar = ttk.Frame(main)
-        toolbar.pack(side=tk.TOP, fill=tk.X)
+        # 顶部命令栏：主操作靠左，低频主题操作靠右。
+        toolbar = ttk.Frame(main, style="Toolbar.TFrame")
+        toolbar.grid(row=0, column=0, sticky="ew")
+        toolbar.columnconfigure(0, weight=1)
+        brand = ttk.Label(toolbar, text="快捷算式计算器", style="AppTitle.TLabel")
+        brand.grid(row=0, column=0, sticky="w")
+        commands = ttk.Frame(toolbar, style="Toolbar.TFrame")
+        commands.grid(row=0, column=1, sticky="e")
         self.calc_btn = ttk.Button(
-            toolbar, text="开始", style="Accent.TButton", command=self.on_calc
+            commands, text="开始计算", style="Accent.TButton", command=self.on_calc
         )
-        self.calc_btn.pack(side=tk.LEFT)
-        self.clear_btn = ttk.Button(toolbar, text="清空", command=self.on_clear)
-        self.clear_btn.pack(side=tk.LEFT, padx=(6, 0))
-        self.theme_btn = ttk.Button(toolbar, text="切换深色", command=self.on_toggle_theme)
-        self.theme_btn.pack(side=tk.RIGHT)
+        self.calc_btn.grid(row=0, column=0, sticky="ew")
+        self.clear_btn = ttk.Button(commands, text="清空", command=self.on_clear)
+        self.clear_btn.grid(row=0, column=1, padx=(6, 0), sticky="ew")
+        self.theme_btn = ttk.Button(commands, text="切换深色", command=self.on_toggle_theme)
+        self.theme_btn.grid(row=0, column=2, padx=(18, 0), sticky="ew")
 
-        # 显示选项行：对齐（O(1) 元数据变更）+ 千位符（从缓存重渲染，不重算）
-        options = ttk.Frame(main)
-        options.pack(side=tk.TOP, fill=tk.X, pady=(4, 0))
-        self.options_bar = options
-        ttk.Label(options, text="对齐:").pack(side=tk.LEFT)
-        for key in _ALIGNMENTS:
-            ttk.Radiobutton(
-                options,
-                text=_ALIGNMENT_LABELS[key],
-                value=key,
-                variable=self.align_var,
-                command=self._on_alignment_change,
-            ).pack(side=tk.LEFT)
-        ttk.Checkbutton(
-            options, text="千位符", variable=self.group_var, command=self._on_group_change
-        ).pack(side=tk.LEFT, padx=(14, 0))
+        ttk.Separator(main).grid(row=1, column=0, sticky="ew", pady=(10, 12))
 
-        # 状态栏（底部）与合计栏（其上）
-        self.status_var = tk.StringVar()
-        self.status_label = ttk.Label(
-            main, textvariable=self.status_var, style="Status.TLabel", anchor=tk.W
+        ttk.Label(main, text="输入", style="Section.TLabel").grid(
+            row=2, column=0, sticky="w", pady=(0, 5)
         )
-        self.status_label.pack(side=tk.BOTTOM, fill=tk.X)
-        self.summary_var = tk.StringVar()
-        self.summary_label = ttk.Label(
-            main, textvariable=self.summary_var, style="Summary.TLabel",
-            anchor=tk.E, cursor="hand2",
-        )
-        self.summary_label.pack(side=tk.BOTTOM, fill=tk.X)
-        self.summary_label.bind("<Button-1>", lambda _e: self.copy_summary())
 
-        # 输入区（等宽字体 + 横竖滚动条）
-        ttk.Label(main, text="输入样例（每行：描述文本 + 算式）").pack(anchor=tk.W)
-        input_frame = ttk.Frame(main)
-        input_frame.pack(side=tk.TOP, fill=tk.X, pady=(2, 6))
+        # 输入区保留 Text 的 undo、Modified 和双向滚动能力。
+        input_frame = ttk.Frame(main, style="WorkSurface.TFrame")
+        input_frame.grid(row=3, column=0, sticky="nsew", pady=(0, 12))
         input_frame.rowconfigure(0, weight=1)
         input_frame.columnconfigure(0, weight=1)
         self.input_text = tk.Text(
-            input_frame, height=6, wrap=tk.NONE, font=theme.FONTS["mono"], undo=True
+            input_frame,
+            height=8,
+            wrap=tk.NONE,
+            font=theme.FONTS["mono"],
+            undo=True,
+            padx=9,
+            pady=8,
+            borderwidth=0,
+            highlightthickness=1,
         )
         vsb_in = ttk.Scrollbar(input_frame, orient=tk.VERTICAL, command=self.input_text.yview)
         hsb_in = ttk.Scrollbar(
@@ -116,9 +108,38 @@ class MainWindow:
         vsb_in.grid(row=0, column=1, sticky="ns")
         hsb_in.grid(row=1, column=0, sticky="ew")
 
+        # 结果标题和低频显示选项保持同一行，避免再占用一整条工具栏。
+        result_header = ttk.Frame(main, style="Toolbar.TFrame")
+        result_header.grid(row=4, column=0, sticky="ew", pady=(0, 5))
+        result_header.columnconfigure(0, weight=1)
+        ttk.Label(result_header, text="结果", style="Section.TLabel").grid(
+            row=0, column=0, sticky="w"
+        )
+        options = ttk.Frame(result_header, style="Toolbar.TFrame")
+        options.grid(row=0, column=1, sticky="e")
+        self.options_bar = options
+        ttk.Label(options, text="显示", style="Muted.TLabel").grid(
+            row=0, column=0, padx=(0, 6)
+        )
+        ttk.Label(options, text="对齐", style="Muted.TLabel").grid(row=0, column=1)
+        for column, key in enumerate(_ALIGNMENTS, start=2):
+            ttk.Radiobutton(
+                options,
+                text=_ALIGNMENT_LABELS[key],
+                value=key,
+                variable=self.align_var,
+                command=self._on_alignment_change,
+            ).grid(row=0, column=column)
+        ttk.Checkbutton(
+            options,
+            text="千位符",
+            variable=self.group_var,
+            command=self._on_group_change,
+        ).grid(row=0, column=5, padx=(12, 0))
+
         # 结果表：文本内容 | 算式 | 计算结果
-        tree_frame = ttk.Frame(main)
-        tree_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        tree_frame = ttk.Frame(main, style="WorkSurface.TFrame")
+        tree_frame.grid(row=5, column=0, sticky="nsew")
         tree_frame.rowconfigure(0, weight=1)
         tree_frame.columnconfigure(0, weight=1)
         self.tree = ttk.Treeview(
@@ -127,15 +148,37 @@ class MainWindow:
         self.tree.heading("text", text="文本内容", anchor=tk.CENTER)
         self.tree.heading("expr", text="算式", anchor=tk.CENTER)
         self.tree.heading("result", text="计算结果", anchor=tk.CENTER)
-        self.tree.column("text", width=260, stretch=True, anchor=tk.CENTER)
-        self.tree.column("expr", width=170, stretch=True, anchor=tk.CENTER)
-        self.tree.column("result", width=140, stretch=True, anchor=tk.CENTER)
+        self.tree.column("text", width=280, minwidth=160, stretch=True, anchor=tk.CENTER)
+        self.tree.column("expr", width=190, minwidth=130, stretch=True, anchor=tk.CENTER)
+        self.tree.column("result", width=160, minwidth=120, stretch=False, anchor=tk.CENTER)
         vsb = ttk.Scrollbar(tree_frame, orient=tk.VERTICAL, command=self.tree.yview)
         hsb = ttk.Scrollbar(tree_frame, orient=tk.HORIZONTAL, command=self.tree.xview)
         self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
         self.tree.grid(row=0, column=0, sticky="nsew")
         vsb.grid(row=0, column=1, sticky="ns")
         hsb.grid(row=1, column=0, sticky="ew")
+
+        ttk.Separator(main).grid(row=6, column=0, sticky="ew", pady=(10, 0))
+
+        # 合计栏（结果区摘要）与状态栏（短时反馈）保持不同视觉层级。
+        self.status_var = tk.StringVar()
+        self.status_label = ttk.Label(
+            main,
+            textvariable=self.status_var,
+            style="Status.TLabel",
+            anchor=tk.W,
+        )
+        self.summary_var = tk.StringVar()
+        self.summary_label = ttk.Label(
+            main,
+            textvariable=self.summary_var,
+            style="Summary.TLabel",
+            anchor=tk.E,
+            cursor="hand2",
+        )
+        self.summary_label.grid(row=7, column=0, sticky="ew", pady=(7, 0))
+        self.status_label.grid(row=8, column=0, sticky="ew", pady=(2, 0))
+        self.summary_label.bind("<Button-1>", lambda _e: self.copy_summary())
 
         # 右键菜单与快捷键
         self._menu = tk.Menu(self.root, tearoff=0)
@@ -150,6 +193,7 @@ class MainWindow:
         self.tree.bind("<Double-1>", self.on_double_click)
         self.tree.bind("<Control-c>", self.on_ctrl_c)
         self.tree.bind("<Button-3>", self.on_context_menu)
+        self.input_text.focus_set()
 
     # ---------- Controller 所需的视图 API ----------
 
@@ -317,7 +361,7 @@ class MainWindow:
     def _apply_theme(self):
         theme.apply(
             self.root, self.style, self.theme_name,
-            widgets={"input": self.input_text, "tree": self.tree},
+            widgets={"input": self.input_text, "tree": self.tree, "menu": self._menu},
         )
         self.theme_btn.config(
             text="切换浅色" if self.theme_name == "dark" else "切换深色"
