@@ -22,6 +22,37 @@ _ALIGNMENT_LABELS = {"left": "左", "center": "中", "right": "右"}
 _ANCHORS = {"left": tk.W, "center": tk.CENTER, "right": tk.E}
 
 
+class _AutoHideScrollbar(ttk.Scrollbar):
+    """仅在关联控件发生溢出时显示，避免空白滚动条占用工作区。"""
+
+    def __init__(self, master, **kwargs):
+        kwargs.setdefault("takefocus", False)
+        super().__init__(master, **kwargs)
+        self._visible = True
+        self._pending_visible = True
+        self._visibility_after_id = None
+
+    def set(self, first, last):
+        super().set(first, last)
+        visible = float(first) > 0.0 or float(last) < 1.0
+        if visible == self._pending_visible:
+            return
+        self._pending_visible = visible
+        if self._visibility_after_id is None:
+            self._visibility_after_id = self.after_idle(self._apply_visibility)
+
+    def _apply_visibility(self):
+        self._visibility_after_id = None
+        visible = self._pending_visible
+        if visible == self._visible:
+            return
+        self._visible = visible
+        if visible:
+            self.grid()
+        else:
+            self.grid_remove()
+
+
 class MainWindow:
     """视图 + 状态持有；计算、线程与防抖全部委托给 Controller。"""
 
@@ -57,35 +88,16 @@ class MainWindow:
         main = ttk.Frame(self.root, padding=(14, 12, 14, 10))
         main.grid(row=0, column=0, sticky="nsew")
         main.columnconfigure(0, weight=1)
-        main.rowconfigure(3, weight=2, minsize=120)
-        main.rowconfigure(5, weight=5, minsize=170)
-
-        # 顶部命令栏：主操作靠左，低频主题操作靠右。
-        toolbar = ttk.Frame(main, style="Toolbar.TFrame")
-        toolbar.grid(row=0, column=0, sticky="ew")
-        toolbar.columnconfigure(0, weight=1)
-        brand = ttk.Label(toolbar, text="快捷算式计算器", style="AppTitle.TLabel")
-        brand.grid(row=0, column=0, sticky="w")
-        commands = ttk.Frame(toolbar, style="Toolbar.TFrame")
-        commands.grid(row=0, column=1, sticky="e")
-        self.calc_btn = ttk.Button(
-            commands, text="开始计算", style="Accent.TButton", command=self.on_calc
-        )
-        self.calc_btn.grid(row=0, column=0, sticky="ew")
-        self.clear_btn = ttk.Button(commands, text="清空", command=self.on_clear)
-        self.clear_btn.grid(row=0, column=1, padx=(6, 0), sticky="ew")
-        self.theme_btn = ttk.Button(commands, text="切换深色", command=self.on_toggle_theme)
-        self.theme_btn.grid(row=0, column=2, padx=(18, 0), sticky="ew")
-
-        ttk.Separator(main).grid(row=1, column=0, sticky="ew", pady=(10, 12))
+        main.rowconfigure(1, weight=1, minsize=80)
+        main.rowconfigure(3, weight=4, minsize=110)
 
         ttk.Label(main, text="输入", style="Section.TLabel").grid(
-            row=2, column=0, sticky="w", pady=(0, 5)
+            row=0, column=0, sticky="w", pady=(0, 5)
         )
 
         # 输入区保留 Text 的 undo、Modified 和双向滚动能力。
         input_frame = ttk.Frame(main, style="WorkSurface.TFrame")
-        input_frame.grid(row=3, column=0, sticky="nsew", pady=(0, 12))
+        input_frame.grid(row=1, column=0, sticky="nsew", pady=(0, 12))
         input_frame.rowconfigure(0, weight=1)
         input_frame.columnconfigure(0, weight=1)
         self.input_text = tk.Text(
@@ -99,18 +111,22 @@ class MainWindow:
             borderwidth=0,
             highlightthickness=1,
         )
-        vsb_in = ttk.Scrollbar(input_frame, orient=tk.VERTICAL, command=self.input_text.yview)
-        hsb_in = ttk.Scrollbar(
+        self.input_vsb = _AutoHideScrollbar(
+            input_frame, orient=tk.VERTICAL, command=self.input_text.yview
+        )
+        self.input_hsb = _AutoHideScrollbar(
             input_frame, orient=tk.HORIZONTAL, command=self.input_text.xview
         )
-        self.input_text.configure(yscrollcommand=vsb_in.set, xscrollcommand=hsb_in.set)
         self.input_text.grid(row=0, column=0, sticky="nsew")
-        vsb_in.grid(row=0, column=1, sticky="ns")
-        hsb_in.grid(row=1, column=0, sticky="ew")
+        self.input_vsb.grid(row=0, column=1, sticky="ns")
+        self.input_hsb.grid(row=1, column=0, sticky="ew")
+        self.input_text.configure(
+            yscrollcommand=self.input_vsb.set, xscrollcommand=self.input_hsb.set
+        )
 
         # 结果标题和低频显示选项保持同一行，避免再占用一整条工具栏。
         result_header = ttk.Frame(main, style="Toolbar.TFrame")
-        result_header.grid(row=4, column=0, sticky="ew", pady=(0, 5))
+        result_header.grid(row=2, column=0, sticky="ew", pady=(0, 5))
         result_header.columnconfigure(0, weight=1)
         ttk.Label(result_header, text="结果", style="Section.TLabel").grid(
             row=0, column=0, sticky="w"
@@ -139,7 +155,7 @@ class MainWindow:
 
         # 结果表：文本内容 | 算式 | 计算结果
         tree_frame = ttk.Frame(main, style="WorkSurface.TFrame")
-        tree_frame.grid(row=5, column=0, sticky="nsew")
+        tree_frame.grid(row=3, column=0, sticky="nsew")
         tree_frame.rowconfigure(0, weight=1)
         tree_frame.columnconfigure(0, weight=1)
         self.tree = ttk.Treeview(
@@ -148,19 +164,25 @@ class MainWindow:
         self.tree.heading("text", text="文本内容", anchor=tk.CENTER)
         self.tree.heading("expr", text="算式", anchor=tk.CENTER)
         self.tree.heading("result", text="计算结果", anchor=tk.CENTER)
-        self.tree.column("text", width=280, minwidth=160, stretch=True, anchor=tk.CENTER)
-        self.tree.column("expr", width=190, minwidth=130, stretch=True, anchor=tk.CENTER)
-        self.tree.column("result", width=160, minwidth=120, stretch=False, anchor=tk.CENTER)
-        vsb = ttk.Scrollbar(tree_frame, orient=tk.VERTICAL, command=self.tree.yview)
-        hsb = ttk.Scrollbar(tree_frame, orient=tk.HORIZONTAL, command=self.tree.xview)
-        self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
+        self.tree.column("text", width=280, minwidth=250, stretch=False, anchor=tk.CENTER)
+        self.tree.column("expr", width=190, minwidth=170, stretch=False, anchor=tk.CENTER)
+        self.tree.column("result", width=160, minwidth=140, stretch=False, anchor=tk.CENTER)
+        self.tree_vsb = _AutoHideScrollbar(
+            tree_frame, orient=tk.VERTICAL, command=self.tree.yview
+        )
+        self.tree_hsb = _AutoHideScrollbar(
+            tree_frame, orient=tk.HORIZONTAL, command=self.tree.xview
+        )
         self.tree.grid(row=0, column=0, sticky="nsew")
-        vsb.grid(row=0, column=1, sticky="ns")
-        hsb.grid(row=1, column=0, sticky="ew")
+        self.tree_vsb.grid(row=0, column=1, sticky="ns")
+        self.tree_hsb.grid(row=1, column=0, sticky="ew")
+        self.tree.configure(
+            yscrollcommand=self.tree_vsb.set, xscrollcommand=self.tree_hsb.set
+        )
 
-        ttk.Separator(main).grid(row=6, column=0, sticky="ew", pady=(10, 0))
+        ttk.Separator(main).grid(row=4, column=0, sticky="ew", pady=(10, 0))
 
-        # 合计栏（结果区摘要）与状态栏（短时反馈）保持不同视觉层级。
+        # 状态、合计、按钮分为三行，保证底部按钮始终左对齐且不挤压合计。
         self.status_var = tk.StringVar()
         self.status_label = ttk.Label(
             main,
@@ -176,9 +198,22 @@ class MainWindow:
             anchor=tk.E,
             cursor="hand2",
         )
-        self.summary_label.grid(row=7, column=0, sticky="ew", pady=(7, 0))
-        self.status_label.grid(row=8, column=0, sticky="ew", pady=(2, 0))
+        self.status_label.grid(row=5, column=0, sticky="ew", pady=(7, 0))
+        self.summary_label.grid(row=6, column=0, sticky="ew", pady=(2, 0))
         self.summary_label.bind("<Button-1>", lambda _e: self.copy_summary())
+
+        footer = ttk.Frame(main, style="Toolbar.TFrame")
+        footer.grid(row=7, column=0, sticky="ew", pady=(7, 0))
+        commands = ttk.Frame(footer, style="Toolbar.TFrame")
+        commands.grid(row=0, column=0, sticky="w")
+        self.calc_btn = ttk.Button(
+            commands, text="开始计算", style="Accent.TButton", command=self.on_calc
+        )
+        self.calc_btn.grid(row=0, column=0, sticky="ew")
+        self.clear_btn = ttk.Button(commands, text="清空", command=self.on_clear)
+        self.clear_btn.grid(row=0, column=1, padx=(6, 0), sticky="ew")
+        self.theme_btn = ttk.Button(commands, text="切换深色", command=self.on_toggle_theme)
+        self.theme_btn.grid(row=0, column=2, padx=(18, 0), sticky="ew")
 
         # 右键菜单与快捷键
         self._menu = tk.Menu(self.root, tearoff=0)
