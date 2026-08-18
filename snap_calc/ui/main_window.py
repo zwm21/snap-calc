@@ -18,7 +18,7 @@ _GEOMETRY_RE = re.compile(r"^\d+x\d+-?\d+-?\d+$")
 
 _COLUMNS = ("text", "expr", "result")
 _ALIGNMENTS = ("left", "center", "right")
-_ALIGNMENT_LABELS = {"left": "左", "center": "中", "right": "右"}
+_ALIGNMENT_LABELS = {"left": "左对齐", "center": "居中", "right": "右对齐"}
 _ANCHORS = {"left": tk.W, "center": tk.CENTER, "right": tk.E}
 
 
@@ -134,24 +134,31 @@ class MainWindow:
         options = ttk.Frame(result_header, style="Toolbar.TFrame")
         options.grid(row=0, column=1, sticky="e")
         self.options_bar = options
-        ttk.Label(options, text="显示", style="Muted.TLabel").grid(
-            row=0, column=0, padx=(0, 6)
+        ttk.Label(options, text="对齐", style="Muted.TLabel").grid(
+            row=0, column=0, padx=(0, 5)
         )
-        ttk.Label(options, text="对齐", style="Muted.TLabel").grid(row=0, column=1)
-        for column, key in enumerate(_ALIGNMENTS, start=2):
-            ttk.Radiobutton(
-                options,
-                text=_ALIGNMENT_LABELS[key],
+        self.align_btn = ttk.Menubutton(
+            options, text=_ALIGNMENT_LABELS[self.align_var.get()], style="Option.TMenubutton"
+        )
+        self.align_btn.grid(row=0, column=1, sticky="ew")
+        self.align_menu = tk.Menu(self.align_btn, tearoff=0)
+        for key in _ALIGNMENTS:
+            self.align_menu.add_radiobutton(
+                label=_ALIGNMENT_LABELS[key],
                 value=key,
                 variable=self.align_var,
                 command=self._on_alignment_change,
-            ).grid(row=0, column=column)
-        ttk.Checkbutton(
+            )
+        self.align_btn.configure(menu=self.align_menu)
+
+        self.group_btn = ttk.Checkbutton(
             options,
             text="千位符",
+            style="Toggle.TCheckbutton",
             variable=self.group_var,
             command=self._on_group_change,
-        ).grid(row=0, column=5, padx=(12, 0))
+        )
+        self.group_btn.grid(row=0, column=2, padx=(10, 0))
 
         # 结果表：文本内容 | 算式 | 计算结果
         tree_frame = ttk.Frame(main, style="WorkSurface.TFrame")
@@ -164,9 +171,9 @@ class MainWindow:
         self.tree.heading("text", text="文本内容", anchor=tk.CENTER)
         self.tree.heading("expr", text="算式", anchor=tk.CENTER)
         self.tree.heading("result", text="计算结果", anchor=tk.CENTER)
-        self.tree.column("text", width=280, minwidth=250, stretch=False, anchor=tk.CENTER)
-        self.tree.column("expr", width=190, minwidth=170, stretch=False, anchor=tk.CENTER)
-        self.tree.column("result", width=160, minwidth=140, stretch=False, anchor=tk.CENTER)
+        self.tree.column("text", width=280, minwidth=280, stretch=True, anchor=tk.CENTER)
+        self.tree.column("expr", width=190, minwidth=190, stretch=True, anchor=tk.CENTER)
+        self.tree.column("result", width=160, minwidth=160, stretch=False, anchor=tk.CENTER)
         self.tree_vsb = _AutoHideScrollbar(
             tree_frame, orient=tk.VERTICAL, command=self.tree.yview
         )
@@ -331,10 +338,12 @@ class MainWindow:
 
     def _on_alignment_change(self):
         # anchor 是列级元数据：O(1) 即时生效，不触碰任何行
-        anchor = _ANCHORS.get(self.align_var.get(), tk.CENTER)
+        key = self.align_var.get()
+        anchor = _ANCHORS.get(key, tk.CENTER)
         for col in _COLUMNS:
             self.tree.column(col, anchor=anchor)
             self.tree.heading(col, anchor=anchor)
+        self.align_btn.configure(text=_ALIGNMENT_LABELS.get(key, _ALIGNMENT_LABELS["center"]))
 
     def _on_group_change(self):
         # 从缓存重渲染（含合计栏），不触发重算；无结果时仅记录状态
@@ -396,7 +405,11 @@ class MainWindow:
     def _apply_theme(self):
         theme.apply(
             self.root, self.style, self.theme_name,
-            widgets={"input": self.input_text, "tree": self.tree, "menu": self._menu},
+            widgets={
+                "input": self.input_text,
+                "tree": self.tree,
+                "menus": (self._menu, self.align_menu),
+            },
         )
         self.theme_btn.config(
             text="切换浅色" if self.theme_name == "dark" else "切换深色"

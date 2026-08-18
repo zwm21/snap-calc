@@ -22,7 +22,6 @@ LIGHT = {
     "tree_field": "#ffffff",
     "heading_bg": "#eaf0ec",
     "selected": "#d9e9e0",
-    "indicator": "#c2cec5",
     "focus": "#6c9a84",
     "error_surface": "#fbefee",
 }
@@ -43,7 +42,6 @@ DARK = {
     "tree_field": "#232c26",
     "heading_bg": "#303b34",
     "selected": "#3c5b4a",
-    "indicator": "#5c6e62",
     "focus": "#9bc8ae",
     "error_surface": "#472e30",
 }
@@ -54,7 +52,7 @@ THEMES = {"light": LIGHT, "dark": DARK}
 def apply(root, style, name, widgets):
     """应用主题到全局样式与需要手动配色的 non-ttk 控件（Text 等）。
 
-    widgets: {"input": Text, "tree": Treeview, "menu": Menu}；状态/合计栏经由专属 ttk 样式配置。
+    widgets: {"input": Text, "tree": Treeview, "menus": tuple[Menu, ...]}。
     """
     p = THEMES[name]
 
@@ -126,6 +124,51 @@ def apply(root, style, name, widgets):
         foreground=[("disabled", p["muted"])],
     )
     style.configure(
+        "Option.TMenubutton",
+        background=p["surface"],
+        foreground=p["fg"],
+        bordercolor=p["border"],
+        lightcolor=p["surface"],
+        darkcolor=p["border"],
+        padding=(9, 4),
+        width=7,
+    )
+    style.map(
+        "Option.TMenubutton",
+        background=[
+            ("pressed", p["surface_alt"]),
+            ("active", p["surface_alt"]),
+        ],
+        foreground=[("disabled", p["muted"])],
+    )
+
+    # 复用按钮布局移除 clam 的叉形 Checkbutton indicator，保留复选语义和键盘操作。
+    style.layout("Toggle.TCheckbutton", style.layout("TButton"))
+    style.configure(
+        "Toggle.TCheckbutton",
+        background=p["surface"],
+        foreground=p["fg"],
+        bordercolor=p["border"],
+        lightcolor=p["surface"],
+        darkcolor=p["border"],
+        padding=(10, 4),
+        anchor="center",
+        width=6,
+    )
+    style.map(
+        "Toggle.TCheckbutton",
+        background=[
+            ("selected", p["selected"]),
+            ("pressed", p["surface_alt"]),
+            ("active", p["surface_alt"]),
+        ],
+        foreground=[
+            ("disabled", p["muted"]),
+            ("selected", p["accent"]),
+        ],
+        bordercolor=[("selected", p["accent"])],
+    )
+    style.configure(
         "Treeview",
         background=p["tree_field"],
         foreground=p["fg"],
@@ -157,18 +200,6 @@ def apply(root, style, name, widgets):
         arrowcolor=p["muted"],
     )
     style.configure("TSeparator", background=p["border"])
-    for name in ("TRadiobutton", "TCheckbutton"):
-        style.configure(
-            name,
-            background=p["bg"],
-            foreground=p["fg"],
-            indicatorbackground=p["indicator"],
-        )
-        style.map(
-            name,
-            background=[("active", p["surface"])],
-            indicatorbackground=[("selected", p["accent"]), ("pressed", p["border"])],
-        )
 
     root.config(background=p["bg"])
 
@@ -190,13 +221,13 @@ def apply(root, style, name, widgets):
         "error_stripe", background=p["error_surface"], foreground=p["error"]
     )
 
-    menu = widgets.get("menu")
-    if menu is not None:
+    for menu in widgets.get("menus", ()):
         menu.configure(
             background=p["surface"],
             foreground=p["fg"],
             activebackground=p["selected"],
             activeforeground=p["fg"],
+            selectcolor=p["accent"],
             borderwidth=1,
             relief="flat",
         )
