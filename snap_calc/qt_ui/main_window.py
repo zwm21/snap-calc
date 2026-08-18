@@ -103,6 +103,10 @@ class MainWindow(QMainWindow):
         self._status_timer.setSingleShot(True)
         self._status_timer.timeout.connect(lambda: self.status_label.clear())
 
+        app = QApplication.instance()
+        if app is not None:
+            theme.apply_font(app)
+        self.setFont(theme.mono_font())
         self._build()
         self._restore_state()
         self.controller = controller or Controller(self)

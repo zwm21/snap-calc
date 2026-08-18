@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from snap_calc.extract import CalculationOutcome, LineResult, Status, Summary
+from snap_calc.font_config import FONT_FAMILY, FONT_RESOURCE, FONT_SIZE
 from snap_calc.qt_ui.controller import Controller
 from snap_calc.qt_ui.main_window import MainWindow
 from snap_calc.qt_ui.resources import resource_path
@@ -119,11 +120,17 @@ def test_bundled_font_is_used_for_application_text(qtbot, tmp_path):
     window = MainWindow(Settings(tmp_path / "settings.json"))
     qtbot.addWidget(window)
 
-    assert resource_path("HYWenHei-65W.ttf").is_file()
+    assert FONT_SIZE == 13
+    assert resource_path(FONT_RESOURCE).is_file()
     family = font_family()
-    assert family.startswith("HYWenHei")
+    assert family.startswith(FONT_FAMILY)
+    assert QApplication.font().pointSize() == FONT_SIZE
     assert window.input_text.font().family() == family
+    assert window.input_text.font().pointSize() == FONT_SIZE
     assert window.result_table.font().family() == family
+    assert window.result_table.font().pointSize() == FONT_SIZE
+    assert window.calculate_button.font().pointSize() == FONT_SIZE
+    assert window.alignment_button.font().pointSize() == FONT_SIZE
 
 
 def test_close_while_calculation_is_active_is_bounded(qtbot, tmp_path):

@@ -3,11 +3,11 @@
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
 from PySide6.QtWidgets import QApplication
 
+from ..font_config import FONT_FAMILY, FONT_RESOURCE, FONT_SIZE
 from .resources import resource_path
 
-_FONT_RESOURCE = "HYWenHei-65W.ttf"
-_FONT_FAMILY = "HYWenHei"
 _FONT_ID = None
+_REGISTERED_FONT_FAMILY = FONT_FAMILY
 
 LIGHT = {
     "bg": "#f4f5f2",
@@ -46,17 +46,22 @@ THEMES = {"light": LIGHT, "dark": DARK}
 
 def font_family() -> str:
     """Register the bundled font and return its Qt family name."""
-    global _FONT_ID, _FONT_FAMILY
+    global _FONT_ID, _REGISTERED_FONT_FAMILY
     if _FONT_ID is not None:
-        return _FONT_FAMILY
+        return _REGISTERED_FONT_FAMILY
 
-    font_path = resource_path(_FONT_RESOURCE)
+    font_path = resource_path(FONT_RESOURCE)
     _FONT_ID = QFontDatabase.addApplicationFont(str(font_path))
     if _FONT_ID >= 0:
         families = QFontDatabase.applicationFontFamilies(_FONT_ID)
         if families:
-            _FONT_FAMILY = families[0]
-    return _FONT_FAMILY
+            _REGISTERED_FONT_FAMILY = families[0]
+    return _REGISTERED_FONT_FAMILY
+
+
+def apply_font(app: QApplication) -> None:
+    """Set the shared application font before widgets are constructed."""
+    app.setFont(QFont(font_family(), FONT_SIZE))
 
 
 def apply(app: QApplication, name: str) -> dict[str, str]:
@@ -74,13 +79,13 @@ def apply(app: QApplication, name: str) -> dict[str, str]:
     palette.setColor(QPalette.ColorRole.HighlightedText, QColor(colors["fg"]))
     palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(colors["muted"]))
     app.setPalette(palette)
-    app.setFont(QFont(font_family(), 13))
+    apply_font(app)
     app.setStyleSheet(_stylesheet(colors))
     return colors
 
 
 def mono_font() -> QFont:
-    return QFont(font_family(), 13)
+    return QFont(font_family(), FONT_SIZE)
 
 
 def _stylesheet(c: dict[str, str]) -> str:

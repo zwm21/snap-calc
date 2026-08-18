@@ -4,6 +4,7 @@ import sys
 import tkinter as tk
 from pathlib import Path
 
+from .font_config import FONT_RESOURCE
 from .settings import Settings
 from .ui.main_window import MainWindow
 
@@ -36,7 +37,7 @@ def _load_windows_font():
     if sys.platform != "win32":
         return
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
-    font_path = base / "HYWenHei-65W.ttf"
+    font_path = base / FONT_RESOURCE
     if not font_path.is_file():
         return
     try:

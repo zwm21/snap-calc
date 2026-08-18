@@ -1,9 +1,11 @@
 """主题：浅/深调色板与 ttk.Style 配置（基于 clam，可整处微调）。"""
 
+from ..font_config import FONT_FAMILY, FONT_SIZE
+
 FONTS = {
-    "ui": ("HYWenHei", 13),
-    "ui_bold": ("HYWenHei", 13, "bold"),
-    "mono": ("HYWenHei", 13),
+    "ui": (FONT_FAMILY, FONT_SIZE),
+    "ui_bold": (FONT_FAMILY, FONT_SIZE, "bold"),
+    "mono": (FONT_FAMILY, FONT_SIZE),
 }
 
 LIGHT = {
@@ -225,6 +227,7 @@ def apply(root, style, name, widgets):
         menu.configure(
             background=p["surface"],
             foreground=p["fg"],
+            font=FONTS["ui"],
             activebackground=p["selected"],
             activeforeground=p["fg"],
             selectcolor=p["accent"],
