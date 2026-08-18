@@ -29,11 +29,10 @@ class LineResult:
     status: Status
     value: Decimal | None
 
-    @property
-    def display(self) -> str:
-        """结果列的显示文本。"""
+    def display(self, *, group=True):
+        """结果列的显示文本；group 控制千位符分组（展示层关注点）。"""
         if self.status is Status.OK:
-            return format_result(self.value)
+            return format_result(self.value, group=group)
         if self.status is Status.CALC_ERROR:
             return "[计算错误]"
         return "[解析错误]"

@@ -45,12 +45,12 @@ class TestParseLineError:
         r = parse_line(line)
         assert r.status is Status.PARSE_ERROR
         assert r.source is None
-        assert r.display == "[解析错误]"
+        assert r.display() == "[解析错误]"
 
     def test_calc_error(self):
         r = parse_line("1/(1-1)")
         assert r.status is Status.CALC_ERROR
-        assert r.display == "[计算错误]"
+        assert r.display() == "[计算错误]"
 
     def test_blank(self):
         assert parse_line("") is None
@@ -77,7 +77,8 @@ class TestCalculate:
 
     def test_displays(self):
         out = calculate("a 1000+500\nb 1+")
-        assert [r.display for r in out.rows] == ["1,500", "[解析错误]"]
+        assert [r.display() for r in out.rows] == ["1,500", "[解析错误]"]
+        assert [r.display(group=False) for r in out.rows] == ["1500", "[解析错误]"]
 
     def test_empty(self):
         out = calculate("")
