@@ -12,6 +12,7 @@ from snap_calc.extract import CalculationOutcome, LineResult, Status, Summary
 from snap_calc.qt_ui.controller import Controller
 from snap_calc.qt_ui.main_window import MainWindow
 from snap_calc.qt_ui.resources import resource_path
+from snap_calc.qt_ui.theme import font_family
 from snap_calc.settings import Settings
 
 
@@ -112,6 +113,17 @@ def test_custom_window_icon_is_loaded(qtbot, tmp_path):
 
     assert resource_path("assets/snap-calc.ico").is_file()
     assert not window.windowIcon().isNull()
+
+
+def test_bundled_font_is_used_for_application_text(qtbot, tmp_path):
+    window = MainWindow(Settings(tmp_path / "settings.json"))
+    qtbot.addWidget(window)
+
+    assert resource_path("HYWenHei-65W.ttf").is_file()
+    family = font_family()
+    assert family.startswith("HYWenHei")
+    assert window.input_text.font().family() == family
+    assert window.result_table.font().family() == family
 
 
 def test_close_while_calculation_is_active_is_bounded(qtbot, tmp_path):
