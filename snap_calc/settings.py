@@ -8,7 +8,13 @@ import os
 from pathlib import Path
 
 _VERSION = 1
-_DEFAULTS = {"version": _VERSION, "theme": "light", "geometry": None}
+_DEFAULTS = {
+    "version": _VERSION,
+    "theme": "light",
+    "geometry": None,
+    "alignment": "center",
+    "group_digits": False,
+}
 
 
 def default_path() -> Path:

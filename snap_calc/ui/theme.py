@@ -21,6 +21,7 @@ LIGHT = {
     "tree_field": "#ffffff",
     "heading_bg": "#eaeef2",
     "selected": "#cfe3ff",
+    "indicator": "#c8ced6",
 }
 
 DARK = {
@@ -38,6 +39,7 @@ DARK = {
     "tree_field": "#1b1f26",
     "heading_bg": "#262b34",
     "selected": "#24406e",
+    "indicator": "#4a5261",
 }
 
 THEMES = {"light": LIGHT, "dark": DARK}
@@ -131,6 +133,18 @@ def apply(root, style, name, widgets):
         darkcolor=p["border"],
         arrowcolor=p["muted"],
     )
+    for name in ("TRadiobutton", "TCheckbutton"):
+        style.configure(
+            name,
+            background=p["bg"],
+            foreground=p["fg"],
+            indicatorbackground=p["indicator"],
+        )
+        style.map(
+            name,
+            background=[("active", p["surface"])],
+            indicatorbackground=[("selected", p["accent"]), ("pressed", p["border"])],
+        )
 
     root.config(background=p["bg"])
 

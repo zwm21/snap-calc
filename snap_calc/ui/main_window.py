@@ -16,6 +16,11 @@ _MIN_SIZE = (520, 380)
 _DEFAULT_GEOMETRY = "720x540"
 _GEOMETRY_RE = re.compile(r"^\d+x\d+-?\d+-?\d+$")
 
+_COLUMNS = ("text", "expr", "result")
+_ALIGNMENTS = ("left", "center", "right")
+_ALIGNMENT_LABELS = {"left": "左", "center": "中", "right": "右"}
+_ANCHORS = {"left": tk.W, "center": tk.CENTER, "right": tk.E}
+
 
 class MainWindow:
     """视图 + 状态持有；计算、线程与防抖全部委托给 Controller。"""
@@ -26,8 +31,12 @@ class MainWindow:
         self._status_after_id = None
         self._render_after_id = None
         self._pending_rows = []
+        self._last_outcome = None
         self._summary_copy = ""
         self._data = {}
+        # 显示选项（构建前建立，控件通过 variable 关联）
+        self.align_var = tk.StringVar(value="center")
+        self.group_var = tk.BooleanVar(value=False)
         self._build()
         self._restore_state()
         # Controller 依赖视图 API，必须在控件就绪后创建
@@ -57,6 +66,23 @@ class MainWindow:
         self.clear_btn.pack(side=tk.LEFT, padx=(6, 0))
         self.theme_btn = ttk.Button(toolbar, text="切换深色", command=self.on_toggle_theme)
         self.theme_btn.pack(side=tk.RIGHT)
+
+        # 显示选项行：对齐（O(1) 元数据变更）+ 千位符（从缓存重渲染，不重算）
+        options = ttk.Frame(main)
+        options.pack(side=tk.TOP, fill=tk.X, pady=(4, 0))
+        self.options_bar = options
+        ttk.Label(options, text="对齐:").pack(side=tk.LEFT)
+        for key in _ALIGNMENTS:
+            ttk.Radiobutton(
+                options,
+                text=_ALIGNMENT_LABELS[key],
+                value=key,
+                variable=self.align_var,
+                command=self._on_alignment_change,
+            ).pack(side=tk.LEFT)
+        ttk.Checkbutton(
+            options, text="千位符", variable=self.group_var, command=self._on_group_change
+        ).pack(side=tk.LEFT, padx=(14, 0))
 
         # 状态栏（底部）与合计栏（其上）
         self.status_var = tk.StringVar()
@@ -95,16 +121,15 @@ class MainWindow:
         tree_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
         tree_frame.rowconfigure(0, weight=1)
         tree_frame.columnconfigure(0, weight=1)
-        columns = ("text", "expr", "result")
         self.tree = ttk.Treeview(
-            tree_frame, columns=columns, show="headings", selectmode="browse"
+            tree_frame, columns=_COLUMNS, show="headings", selectmode="browse"
         )
-        self.tree.heading("text", text="文本内容")
-        self.tree.heading("expr", text="算式")
-        self.tree.heading("result", text="计算结果")
-        self.tree.column("text", width=260, stretch=True, anchor=tk.W)
-        self.tree.column("expr", width=170, stretch=True, anchor=tk.W)
-        self.tree.column("result", width=140, stretch=True, anchor=tk.E)
+        self.tree.heading("text", text="文本内容", anchor=tk.CENTER)
+        self.tree.heading("expr", text="算式", anchor=tk.CENTER)
+        self.tree.heading("result", text="计算结果", anchor=tk.CENTER)
+        self.tree.column("text", width=260, stretch=True, anchor=tk.CENTER)
+        self.tree.column("expr", width=170, stretch=True, anchor=tk.CENTER)
+        self.tree.column("result", width=140, stretch=True, anchor=tk.CENTER)
         vsb = ttk.Scrollbar(tree_frame, orient=tk.VERTICAL, command=self.tree.yview)
         hsb = ttk.Scrollbar(tree_frame, orient=tk.HORIZONTAL, command=self.tree.xview)
         self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
@@ -145,26 +170,29 @@ class MainWindow:
                 _STATUS_FLASH_MS, self._clear_status
             )
 
-    def render(self, outcome):
-        """渲染计算结果：大结果集分批插入，避免长时间阻塞主线程。"""
+    def render(self, outcome, flash=True):
+        """渲染计算结果：缓存数据供显示选项切换时重渲染；大结果集分批插入。"""
         self._cancel_pending_render()
+        self._last_outcome = outcome
         self.tree.delete(*self.tree.get_children())
         self._pending_rows = outcome.rows
         self._render_chunk(0)
 
         s = outcome.summary
         if s.valid:
-            display = format_result(s.total_sum)
+            display = format_result(s.total_sum, group=self.group_var.get())
             self._summary_copy = display
             self.summary_var.set(f"有效 {s.valid}/{s.total} 行 · 合计 {display}")
         else:
             self._summary_copy = ""
             self.summary_var.set(f"{s.total} 行" if s.total else "")
-        self.show_status(f"完成，共 {s.total} 行")
+        if flash:
+            self.show_status(f"完成，共 {s.total} 行")
 
     def render_empty(self):
         self._cancel_pending_render()
         self._pending_rows = []
+        self._last_outcome = None
         self.tree.delete(*self.tree.get_children())
         self._summary_copy = ""
         self.summary_var.set("")
@@ -182,7 +210,9 @@ class MainWindow:
             else:
                 tags = ("error",) if i % 2 == 0 else ("error_stripe",)
             self.tree.insert(
-                "", tk.END, values=(r.text, r.source or "", r.display), tags=tags
+                "", tk.END,
+                values=(r.text, r.source or "", r.display(group=self.group_var.get())),
+                tags=tags,
             )
         if end < len(rows):
             self._render_after_id = self.root.after(
@@ -219,6 +249,18 @@ class MainWindow:
     def on_toggle_theme(self):
         self.theme_name = "dark" if self.theme_name == "light" else "light"
         self._apply_theme()
+
+    def _on_alignment_change(self):
+        # anchor 是列级元数据：O(1) 即时生效，不触碰任何行
+        anchor = _ANCHORS.get(self.align_var.get(), tk.CENTER)
+        for col in _COLUMNS:
+            self.tree.column(col, anchor=anchor)
+            self.tree.heading(col, anchor=anchor)
+
+    def _on_group_change(self):
+        # 从缓存重渲染（含合计栏），不触发重算；无结果时仅记录状态
+        if self._last_outcome is not None:
+            self.render(self._last_outcome, flash=False)
 
     # ---------- 复制 ----------
 
@@ -289,6 +331,11 @@ class MainWindow:
             else "light"
         )
         self._apply_theme()
+        alignment = self._data.get("alignment")
+        self.align_var.set(alignment if alignment in _ALIGNMENTS else "center")
+        group_digits = self._data.get("group_digits")
+        self.group_var.set(group_digits if isinstance(group_digits, bool) else False)
+        self._on_alignment_change()
         geo = self._data.get("geometry")
         if isinstance(geo, str) and _GEOMETRY_RE.match(geo):
             try:
@@ -310,6 +357,8 @@ class MainWindow:
         data = dict(self._data)
         data["theme"] = self.theme_name
         data["geometry"] = self.root.geometry()
+        data["alignment"] = self.align_var.get()
+        data["group_digits"] = self.group_var.get()
         try:
             self.settings.save(data)
         except OSError:
